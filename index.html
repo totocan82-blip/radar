@@ -23,6 +23,12 @@ main{padding:16px 16px 60px}
 .stat b{display:block;font-size:30px;font-weight:900;letter-spacing:-.02em}
 .stat span{color:var(--sub);font-size:14px}
 .stat.hot b{color:var(--red)}
+.coll{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:2px 0 12px}
+.gobtn{width:100%;border:0;background:#1c6b57;color:#fff;border-radius:12px;padding:14px;font:900 18px "Noto Sans KR","Malgun Gothic",sans-serif;cursor:pointer}
+.gobtn:disabled{background:#8fb3a8;cursor:default}
+.gbar{height:14px;background:#e3ece8;border-radius:8px;margin:12px 0 8px;overflow:hidden}
+.gbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2f8f74,#58c29c);border-radius:8px;transition:width .8s}
+.gomsg{font-size:14px;color:var(--sub);line-height:1.5}
 .miss{background:var(--card);border:1px solid var(--amberline);border-radius:10px;padding:9px 12px;margin:8px 0;line-height:1.55}
 .miss span{color:var(--sub);font-size:13.5px}
 .miss a{display:inline-block;margin-top:4px;color:#1c6b57;font-weight:800;text-decoration:none}
@@ -116,6 +122,7 @@ table{background:var(--card)}
   <div class="made" id="made"></div>
 </div></header>
 <main class="wrap">
+  <div class="coll"><button id="gobtn" class="gobtn">🔄 지금 공고 수집</button><div class="gbar"><i id="gbarin"></i></div><div id="gomsg" class="gomsg">누르면 집 컴퓨터가 지금 바로 새로 모아요(10분쯤 걸려요)</div></div>
   <div class="stats" id="stats"></div>
   <div class="note" id="note"></div>
   <details><summary>수집 범위와 조건</summary><div id="cond"></div></details>
@@ -249,6 +256,40 @@ $('#apitab').innerHTML = '<tr><th>나라장터(조달청 데이터)</th><th>상�
 $('#sitetab').innerHTML = '<tr><th>기관</th><th>지역</th><th>상태</th><th>7일 안 글 / 읽은 글</th><th>7일 넘어 처음 읽은 글</th><th>게시판 주소</th></tr>' + D.기관.map(x=>`<tr><td><b>${esc(x[0])}</b></td><td>${esc(x[1])}</td><td class="${x[2]==='수집완료'?'ok':'bad'}">${esc(x[2])}${x[7]?`<br><small style="font-weight:400;white-space:normal;display:block;min-width:160px">${esc(x[7])}</small>`:''}</td><td>${esc(x[6]??'')} / ${esc(x[3])}건</td><td>${esc(x[5]||'')}</td><td><a href="${esc(x[4])}" target="_blank">${esc(x[4].slice(0,60))}${x[4].length>60?'…':''}</a></td></tr>`).join('');
 render();
 setInterval(() => { recheck(); render(); }, 5*60e3);   // 켜 둔 채로 있어도 5분마다 마감 다시 판정
+// 11/29 사장님 「남편이 점심때도 새 결과를 보게, 수집 버튼 + 0%→100% 바」
+// 폰 → ntfy.sh(무료 알림 중계) → 집 컴퓨터 수집단추.py → 매일아침_레이더.py, 진행률은 거꾸로 같은 길로 온다. TOPIC은 수집단추.py와 같아야 함
+const TOPIC = 'radar-51010bba0c9f9e5f537b', NT = 'https://ntfy.sh/', LOADT = Date.now()/1000;
+let es = null, waitT = null, mine = false, reloading = false;
+function gset(p, msg, busy){ $('#gbarin').style.width = (p||0) + '%'; $('#gomsg').textContent = msg; $('#gobtn').disabled = !!busy; $('#gobtn').textContent = busy ? '⏳ 수집 중…' : '🔄 지금 공고 수집'; }
+function onSt(m){
+  if ((m.state==='done' || m.state==='fail') && !mine && m.t < LOADT) { gset(0, '누르면 집 컴퓨터가 지금 바로 새로 모아요(10분쯤 걸려요)', false); return; }   // 화면 열기 전에 끝난 수집 → 처음 상태로
+  clearTimeout(waitT);
+  if (m.state==='run' || m.state==='busy') gset(m.pct, `${m.pct||0}% · ${m.msg||'수집 중'}`, true);
+  else if (m.state==='done') { gset(100, '100% · 다 모았어요! 새 화면 불러오는 중… (1~2분)', true); waitNew(); }
+  else if (m.state==='fail') { mine = false; gset(m.pct, '수집이 잘 안 됐어요(' + (m.msg||'') + '). 잠시 뒤 다시 눌러 보세요.', false); }
+}
+function openES(cb){
+  if (es && es.readyState === 1) { cb && cb(); return; }
+  if (!es) { es = new EventSource(NT + TOPIC + '-st/sse?since=90s');
+    es.onmessage = e => { try { onSt(JSON.parse(JSON.parse(e.data).message)); } catch (x) {} }; }
+  if (cb) es.addEventListener('open', cb, {once:true});
+}
+async function waitNew(){
+  if (reloading) return; reloading = true;
+  for (let i = 0; i < 36; i++) {   // 깃허브에 새 화면이 뜰 때까지(최대 6분)
+    await new Promise(r => setTimeout(r, 10000));
+    try { const t = await fetch('./?nc=' + Date.now(), {cache:'no-store'}).then(r => r.text());
+      const m = t.match(/"만든시각":\s*"([^"]+)"/);
+      if (m && m[1] !== D.만든시각) { for (const u of ['./', 'index.html', location.href]) await fetch(u, {cache:'reload'}).catch(()=>{}); location.reload(); return; } } catch (e) {}
+  }
+  reloading = false; gset(100, '다 모았는데 새 화면이 아직 안 떴어요. 잠시 뒤 새로고침해 주세요.', false);
+}
+$('#gobtn').onclick = () => {
+  mine = true; gset(0, '집 컴퓨터에 요청 중…', true);
+  openES(() => fetch(NT + TOPIC + '-cmd', {method:'POST', body:'go'}).catch(() => gset(0, '인터넷 연결을 확인해 주세요.', false)));
+  waitT = setTimeout(() => { mine = false; gset(0, '집 컴퓨터가 답이 없어요. 컴퓨터가 꺼져 있거나 절전 중이에요. (아침 6시 자동 수집은 그대로 돼요)', false); }, 25000);
+};
+openES();   // 다른 사람이 누른 수집·6시 자동 수집이 진행 중이면 바로 보여 줌
 const A = D.자동 || {};
 $('#auto').innerHTML = `<p><b>자동 갱신</b> · ${esc(A.방식||'')}</p><p>다음 자동 수집 <b>${esc(A.다음||'?')}</b> · 지난 스케줄러 실행 ${esc(A.지난||'?')}</p>`
   + ((A.기록||[]).length ? '<table><tr><th>수집 시각</th><th>결과</th></tr>' + A.기록.map(x=>`<tr><td>${esc(x.시각)}</td><td>${esc(x.결과)}</td></tr>`).join('') + '</table>' : '');
