@@ -183,8 +183,6 @@ function openRd(id){
         + `<a class="pvdl" href="${esc(a[1])}" target="_blank">원본 파일 받기</a></div>`).join('')}`:'')
     + `<div class="att"><a href="${esc(r.링크)}" target="_blank">🔗 원래 공고 화면 열기(PC 화면)</a></div>`;
   $('#rd').style.display='block'; $('#rd').scrollTop=0; history.pushState({rd:1},'');
-  const bs = [...document.querySelectorAll('#rdin .pvbtn[data-pv]')];   // 「공고」 이름 붙은 첨부(없으면 첫 첨부)는 바로 펼쳐 둠
-  const first = bs.find(b => /공고/.test(b.textContent)) || bs[0]; if (first) togglePv(first);
 }
 // 11/28 남편분 「첨부를 누르거나 받지 않고 미리보기로」 — 수집 때 미리 바꿔 둔 pv/*.html 을 그 자리에 펼친다
 async function togglePv(btn){
