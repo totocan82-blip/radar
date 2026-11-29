@@ -170,7 +170,8 @@ $('#stats').innerHTML = `<div class="stat" data-go="site"><b>${ok} / ${total}</b
 // 11/29 남편분 「왜 일부인지, 연결 실패 사유는 뭔지, 직접 확인하라면 주소를 달라」 → 기관마다 사유 + 게시판 바로 가기
 const badl = D.기관.filter(x=>x[2]==='연결실패'), partl = D.기관.filter(x=>x[2]==='일부');
 const miss = badl.length + partl.length;
-const missRow = (x, kind) => `<div class="miss"><b>${esc(x[0])}</b> · ${kind}<br><span>사유: ${esc(x[7] || (kind==='연결 실패' ? '기관 서버가 응답하지 않음' : '7일 치 끝까지 못 읽음'))}</span><br><a href="${esc(x[4])}" target="_blank">👉 ${esc(x[0])} 고시공고 게시판 직접 열기</a></div>`;
+const missRow = (x, kind) => `<div class="miss"><b>${esc(x[0])}</b> · ${kind}<br><span>사유: ${esc(x[7] || (kind==='연결 실패' ? '기관 서버가 응답하지 않음' : '7일 치 끝까지 못 읽음'))}</span><br><a href="${esc(x[4])}" target="_blank">👉 ${esc(x[0])} 고시공고 게시판 직접 열기</a>`
+  + (kind==='연결 실패' ? `<br><a href="https://search.naver.com/search.naver?query=${encodeURIComponent(x[0]+' 고시공고')}" target="_blank">🔎 게시판이 안 열리면: 네이버에서 「${esc(x[0])} 고시공고」 찾기(구청 홈페이지)</a>` : '') + `</div>`;
 $('#note').innerHTML = (miss ? `<b>${total}곳 중 ${miss}곳은 다 못 읽었습니다.</b> 이 기관 공고는 빠졌을 수 있으니 아래 게시판에서 직접 확인하세요.`
   + partl.map(x => missRow(x, '일부만 읽음')).join('') + badl.map(x => missRow(x, '연결 실패')).join('')
   : `${total}곳 모두 7일 치를 끝까지 읽었습니다.`) + '<br>나라장터 입찰·낙찰은 조달청 공식 데이터로 받습니다.';
