@@ -23,6 +23,9 @@ main{padding:16px 16px 60px}
 .stat b{display:block;font-size:30px;font-weight:900;letter-spacing:-.02em}
 .stat span{color:var(--sub);font-size:14px}
 .stat.hot b{color:var(--red)}
+.stat{cursor:pointer;position:relative;-webkit-tap-highlight-color:transparent}
+.stat:after{content:"눌러서 보기 ›";position:absolute;right:14px;top:14px;font-size:12px;color:var(--sub)}
+.stat:active{transform:scale(.98)}
 .note{background:var(--amber);border:1px solid var(--amberline);border-radius:14px;padding:13px 16px;font-size:14px;line-height:1.6;margin-bottom:14px}
 details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-bottom:14px}
 summary{font-weight:800;cursor:pointer}
@@ -125,7 +128,7 @@ table{background:var(--card)}
       <select id="fg"><option value="">참여·참고·결과 모두</option><option>참여할 공고</option><option>위원 모집</option><option>참고자료</option><option>결과·영업정보</option></select>
       <select id="fk"><option value="">입찰·낙찰·고시 모두</option><option value="입찰">나라장터 입찰공고</option><option value="낙찰">나라장터 낙찰 결과</option><option value="고시공고">시·군·구청 고시공고</option></select>
     </div>
-    <div class="row"><label><input type="checkbox" id="fn"> 새 공고만(어제·오늘)</label><label><input type="checkbox" id="fo"> 접수 중만(마감일 확인된 것)</label><label><input type="checkbox" id="fs"> 저장한 공고만</label><button class="btn" id="csv">엑셀용 CSV 받기</button><span id="cnt"></span></div>
+    <div class="row"><label><input type="checkbox" id="fh"> ★ 우선 공고만</label><label><input type="checkbox" id="fn"> 새 공고만(어제·오늘)</label><label><input type="checkbox" id="fo"> 접수 중만(마감일 확인된 것)</label><label><input type="checkbox" id="fs"> 저장한 공고만</label><button class="btn" id="csv">엑셀용 CSV 받기</button><span id="cnt"></span></div>
     <div id="list"></div>
   </section>
   <section class="panel" id="p2">
@@ -156,10 +159,11 @@ const ok = D.기관.filter(x=>x[2]==='수집완료').length, part = D.기관.fil
 const hot = D.공고.filter(r=>r.우선).length;
 $('#eyebrow').textContent = `충북 · 경기 · 서울 · 대전 / 기관 ${total}곳 + 나라장터`;
 $('#made').textContent = '마지막 수집 ' + D.만든시각 + ' · 다음 자동 수집 ' + ((D.자동||{}).다음 || '매일 06:00') + ' (실행 기록은 「수집 현황」 탭)';
-$('#stats').innerHTML = `<div class="stat"><b>${ok} / ${total}</b><span>7일 치 끝까지 읽은 기관</span></div>
-<div class="stat hot"><b>${hot}</b><span>★ 지금 참여할 우선 공고</span></div>
-<div class="stat"><b>${D.공고.filter(r=>r.구분==='위원 모집').length}</b><span>심의·평가위원 모집</span></div>
-<div class="stat"><b>${D.공고.filter(r=>r.종류.endsWith('낙찰')).length}</b><span>낙찰 결과(개찰 최근 7일)</span></div>`;
+// 11/29 남편분 「눌러도 아무것도 안 나오는데 왜 넣었냐」 → 네 칸 모두 누르면 해당 목록으로. 낙찰 칸은 수집을 꺼서(늘 0) 「새 공고」로 바꿈
+$('#stats').innerHTML = `<div class="stat" data-go="site"><b>${ok} / ${total}</b><span>7일 치 끝까지 읽은 기관</span></div>
+<div class="stat hot" data-go="hot"><b>${hot}</b><span>★ 지금 참여할 우선 공고</span></div>
+<div class="stat" data-go="judge"><b>${D.공고.filter(r=>r.구분==='위원 모집').length}</b><span>심의·평가위원 모집</span></div>
+<div class="stat" data-go="new"><b>${D.공고.filter(r=>r.새 && !r.종류.endsWith('낙찰')).length}</b><span>새 공고(어제·오늘)</span></div>`;
 const badn = D.기관.filter(x=>x[2]==='연결실패').map(x=>x[0]); const partn = D.기관.filter(x=>x[2]==='일부').map(x=>x[0]);
 const miss = badn.length + partn.length;
 $('#note').innerHTML = (miss ? `<b>${total}곳 중 ${miss}곳은 다 못 읽었습니다.</b> 이 기관 공고는 빠졌을 수 있으니 직접 확인하세요.`
@@ -168,8 +172,8 @@ $('#note').innerHTML = (miss ? `<b>${total}곳 중 ${miss}곳은 다 못 읽었�
   : `${total}곳 모두 7일 치를 끝까지 읽었습니다.`) + '<br>나라장터 입찰·낙찰은 조달청 공식 데이터로 받습니다.';
 $('#cond').innerHTML = Object.entries(D.조건).map(([k,v])=>`<p><b>${esc(k)}</b> · ${esc(v)}</p>`).join('') + '<p>제목 기준으로 고른 후보입니다. 입찰 자격·마감은 공고문에서 꼭 확인하세요.</p>';
 function rows(){
-  const q=$('#q').value.trim(), fr=$('#fr').value, ff=$('#ff').value, fk=$('#fk').value, fg=$('#fg').value, fo=$('#fo').checked, fs=$('#fs').checked, fn=$('#fn').checked;
-  return D.공고.filter(r => (!q || (r.제목+' '+r.기관).includes(q)) && (!fr || r.지역===fr) && (!ff || r.분야.includes(ff))
+  const q=$('#q').value.trim(), fr=$('#fr').value, ff=$('#ff').value, fk=$('#fk').value, fg=$('#fg').value, fo=$('#fo').checked, fs=$('#fs').checked, fn=$('#fn').checked, fh=$('#fh').checked;
+  return D.공고.filter(r => (!fh || r.우선) && (!q || (r.제목+' '+r.기관).includes(q)) && (!fr || r.지역===fr) && (!ff || r.분야.includes(ff))
     && (!fk || r.종류.includes(fk)) && (!fg || r.구분===fg) && (!fo || r.마감상태==='접수 중' || (!r.마감상태 && !!r.마감 && !r.마감됨)) && (!fn || r.새) && (!fs || saved[r.id]));
 }
 function openRd(id){
@@ -183,6 +187,7 @@ function openRd(id){
         + `<a class="pvdl" href="${esc(a[1])}" target="_blank">원본 파일 받기</a></div>`).join('')}`:'')
     + `<div class="att"><a href="${esc(r.링크)}" target="_blank">🔗 원래 공고 화면 열기(PC 화면)</a></div>`;
   $('#rd').style.display='block'; $('#rd').scrollTop=0; history.pushState({rd:1},'');
+  // 11/29 남편분 「펼치기 눌러야 나오게」 — 첨부는 전부 접힌 채로 시작
 }
 // 11/28 남편분 「첨부를 누르거나 받지 않고 미리보기로」 — 수집 때 미리 바꿔 둔 pv/*.html 을 그 자리에 펼친다
 async function togglePv(btn){
@@ -219,8 +224,19 @@ function render(){
   document.querySelectorAll('[data-rd]').forEach(b => b.onclick = e => { e.preventDefault(); openRd(b.dataset.rd); });
   document.querySelectorAll('.star').forEach(b => b.onclick = () => { const id=b.dataset.id; if(saved[id]) delete saved[id]; else saved[id]=1; save(); render(); });
 }
-['#q','#fr','#ff','#fk','#fg','#fo','#fs','#fn'].forEach(s => $(s).addEventListener('input', render));
-document.querySelectorAll('.tab').forEach(b => b.onclick = () => { document.querySelectorAll('.tab,.panel').forEach(e=>e.classList.remove('on')); b.classList.add('on'); $('#'+b.dataset.p).classList.add('on'); });
+['#q','#fr','#ff','#fk','#fg','#fo','#fs','#fn','#fh'].forEach(s => $(s).addEventListener('input', render));
+function showTab(p){ document.querySelectorAll('.tab,.panel').forEach(e=>e.classList.remove('on')); document.querySelector(`.tab[data-p="${p}"]`).classList.add('on'); $('#'+p).classList.add('on'); }
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => showTab(b.dataset.p));
+document.querySelectorAll('.stat[data-go]').forEach(s => s.onclick = () => {
+  const go = s.dataset.go;
+  if (go === 'site') { showTab('p2'); }
+  else {   // 다른 거름은 다 풀고 그 칸 조건 하나만
+    ['#q','#fr','#ff','#fk','#fg'].forEach(x => $(x).value = ''); ['#fo','#fs','#fn','#fh'].forEach(x => $(x).checked = false);
+    if (go === 'hot') $('#fh').checked = true; if (go === 'judge') $('#fg').value = '위원 모집'; if (go === 'new') $('#fn').checked = true;
+    showTab('p1'); render();
+  }
+  document.querySelector('.tabs').scrollIntoView({behavior:'smooth'});
+});
 function dl(name, head, data){ const c = [head, ...data].map(r => r.map(v => '"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n'); const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['﻿'+c],{type:'text/csv'})); a.download=name; a.click(); }
 $('#csv').onclick = () => dl('공고레이더.csv', ['구분','종류','상태','지역','기관','제목','분야','금액','날짜','마감','마감상태','마감근거','개찰','낙찰사','낙찰률','참가업체수','대표','전화','주소','링크'], rows().map(r=>[r.구분,r.종류,r.상태,r.지역,r.기관,r.제목,r.분야.join('/'),r.금액,r.날짜,r.마감,r.마감상태||(r.마감됨?'마감':''),r.마감근거||'',r.개찰,r.낙찰사,r.낙찰률,r.참가,r.대표,r.전화,r.주소,r.링크]));
 $('#csv2').onclick = () => dl('기관현황.csv', ['기관','지역','상태','읽은 글','주소','7일 넘어 처음 읽은 글','7일 안 글'], D.기관);
