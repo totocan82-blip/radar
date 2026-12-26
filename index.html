@@ -286,7 +286,9 @@ async function waitNew(){
 }
 $('#gobtn').onclick = () => {
   mine = true; gset(0, '집 컴퓨터에 요청 중…', true);
-  openES(() => fetch(NT + TOPIC + '-cmd', {method:'POST', body:'go'}).catch(() => gset(0, '인터넷 연결을 확인해 주세요.', false)));
+  // 12/26 ntfy.sh가 브라우저에서 보내는 글을 막음(403) → 「go」는 piping 서버로 보냄(집 컴퓨터 수집단추.py가 받는 쪽으로 대기). 25초 넘으면 끊음
+  const ac = new AbortController(); setTimeout(() => ac.abort(), 25000);
+  openES(() => fetch('https://ppng.io/' + TOPIC + '-go', {method:'POST', body:'go', signal:ac.signal}).catch(() => {}));
   waitT = setTimeout(() => { mine = false; gset(0, '집 컴퓨터가 답이 없어요. 컴퓨터가 꺼져 있거나 절전 중이에요. (아침·저녁 6시 자동 수집은 컴퓨터가 켜져 있으면 그대로 돼요)', false); }, 25000);
 };
 openES();   // 다른 사람이 누른 수집·6시 자동 수집이 진행 중이면 바로 보여 줌
